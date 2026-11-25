@@ -2,13 +2,15 @@ if(NOT DEFINED ROOT OR NOT DEFINED CXX)
     message(FATAL_ERROR "ROOT and CXX are required")
 endif()
 
-set(HEADERS
-    yasl/core/math_raw.h
-    yasl/str/builder_core.h
-    yasl/time/time.h
-    yasl/os/env.h
-)
-set(TMP_DIR "/tmp/yasl-public-headers")
+if(NOT DEFINED INCLUDE_ROOT)
+    set(INCLUDE_ROOT "${ROOT}")
+endif()
+if(NOT DEFINED HEADER_LIST)
+    set(HEADER_LIST "${ROOT}/cmake/public_headers.txt")
+endif()
+
+file(STRINGS "${HEADER_LIST}" HEADERS REGEX "^[^#;].*\\.h$")
+set(TMP_DIR "${CMAKE_CURRENT_BINARY_DIR}/CMakeFiles/yasl-public-headers")
 file(MAKE_DIRECTORY "${TMP_DIR}")
 set(BAD 0)
 foreach(H ${HEADERS})
@@ -16,7 +18,7 @@ foreach(H ${HEADERS})
     set(SRC "${TMP_DIR}/${STEM}.cpp")
     file(WRITE "${SRC}" "#include <${H}>\nint main() { return 0; }\n")
     execute_process(
-        COMMAND "${CXX}" -std=c++20 "-I${ROOT}" -fsyntax-only "${SRC}"
+        COMMAND "${CXX}" -std=c++20 "-I${INCLUDE_ROOT}" -fsyntax-only "${SRC}"
         RESULT_VARIABLE RC
         OUTPUT_VARIABLE OUT
         ERROR_VARIABLE ERR)

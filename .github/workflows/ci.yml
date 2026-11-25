@@ -122,7 +122,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Test
-        run: bazel test --//:malloc=${{ matrix.malloc }} //:yasl_tests
+        run: |
+          bazel test --//:malloc=${{ matrix.malloc }} //:yasl_tests
+          bazel run --//:malloc=${{ matrix.malloc }} //tests/consumers/bazel-minimal:app
 
   meson:
     strategy:
@@ -139,10 +141,14 @@ jobs:
           python3 -m mesonbuild.mesonmain test -C build-meson --print-errorlogs
           python3 -m mesonbuild.mesonmain install -C build-meson --destdir "$RUNNER_TEMP/yasl-meson"
           mkdir consumer-meson && cd consumer-meson
-          printf "project('consumer', 'cpp', default_options: ['cpp_std=c++20'])\nyasl = dependency('yasl', method: 'pkg-config', required: true)\nexecutable('app', 'main.cpp', dependencies: yasl)\n" > meson.build
-          printf '#include <yasl/io/output.h>\nint main() { yasl::io::println("ok {}", 1); }\n' > main.cpp
-          PKG_CONFIG_PATH="$RUNNER_TEMP/yasl-meson/usr/local/lib/pkgconfig" python3 -m mesonbuild.mesonmain setup b
-          PKG_CONFIG_PATH="$RUNNER_TEMP/yasl-meson/usr/local/lib/pkgconfig" python3 -m mesonbuild.mesonmain compile -C b
+          cp "$GITHUB_WORKSPACE/tests/consumers/meson-minimal/meson.build" meson.build
+          cp "$GITHUB_WORKSPACE/tests/consumers/meson-minimal/main.cpp" main.cpp
+          PKG_CONFIG_PATH="$(find "$RUNNER_TEMP/yasl-meson/usr/local" -type d -name pkgconfig -print -quit)" \
+          PKG_CONFIG_SYSROOT_DIR="$RUNNER_TEMP/yasl-meson" \
+            python3 -m mesonbuild.mesonmain setup b
+          PKG_CONFIG_PATH="$(find "$RUNNER_TEMP/yasl-meson/usr/local" -type d -name pkgconfig -print -quit)" \
+          PKG_CONFIG_SYSROOT_DIR="$RUNNER_TEMP/yasl-meson" \
+            python3 -m mesonbuild.mesonmain compile -C b
 
   include-policy:
     runs-on: ubuntu-latest
@@ -170,3 +176,32 @@ jobs:
           cmake -S . -B b -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/yasl"
           cmake --build b
           ./b/app
+
+  consumer-readiness:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build, install and test external consumers
+        run: |
+          cmake -S . -B build-readiness -DCMAKE_BUILD_TYPE=Release -DYASL_BUILD_TESTS=ON
+          cmake --build build-readiness -j2
+          ctest --test-dir build-readiness --output-on-failure
+          cmake --install build-readiness --prefix "$RUNNER_TEMP/yasl"
+          cmake -S tests/consumers/cmake-minimal -B build-readiness-cmake-minimal \
+            -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/yasl" \
+            -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+          cmake --build build-readiness-cmake-minimal --verbose
+          ./build-readiness-cmake-minimal/app
+          cmake -S tests/consumers/cmake-realistic -B build-readiness-cmake-realistic \
+            -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/yasl"
+          cmake --build build-readiness-cmake-realistic
+          ./build-readiness-cmake-realistic/app
+          python3 tools/check_consumer_compile.py \
+            build-readiness-cmake-minimal/compile_commands.json \
+            --forbidden=-fsanitize \
+            --forbidden=YASL_DEFAULT_ALLOC_CHAIN \
+            --forbidden=YASL_MALLOC_CUSTOM
+          python3 tools/test_installed_cmake_package.py --prefix "$RUNNER_TEMP/yasl"
+          cmake -DROOT="$PWD" -DCXX="${CXX:-c++}" -P cmake/check_public_headers.cmake
+          cmake -DROOT="$PWD" -DINCLUDE_ROOT="$RUNNER_TEMP/yasl/include" \
+            -DCXX="${CXX:-c++}" -P cmake/check_public_headers.cmake

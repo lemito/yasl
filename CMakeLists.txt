@@ -93,8 +93,8 @@ if(NOT YASL_SANITIZER STREQUAL "none")
     else()
         set(YASL_SANITIZER_FLAGS -fsanitize=leak)
     endif()
-    target_compile_options(yasl PUBLIC ${YASL_SANITIZER_FLAGS} -fno-omit-frame-pointer)
-    target_link_options(yasl PUBLIC ${YASL_SANITIZER_FLAGS})
+    target_compile_options(yasl PRIVATE ${YASL_SANITIZER_FLAGS} -fno-omit-frame-pointer)
+    target_link_options(yasl PRIVATE ${YASL_SANITIZER_FLAGS})
 endif()
 
 # Installation: find_package(yasl) then link yasl::yasl.
@@ -104,7 +104,8 @@ include(CMakePackageConfigHelpers)
 install(TARGETS yasl EXPORT yaslTargets ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
 install(DIRECTORY yasl DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
     FILES_MATCHING PATTERN "*.h"
-    PATTERN "test" EXCLUDE)
+    PATTERN "test" EXCLUDE
+    PATTERN "bench" EXCLUDE)
 install(EXPORT yaslTargets NAMESPACE yasl:: DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/yasl)
 configure_package_config_file(cmake/yaslConfig.cmake.in ${CMAKE_CURRENT_BINARY_DIR}/yaslConfig.cmake
     INSTALL_DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/yasl)
@@ -125,6 +126,10 @@ if(YASL_BUILD_TESTS)
     target_link_libraries(yasl_tests PRIVATE yasl)
     if(NOT MSVC)
         target_compile_options(yasl_tests PRIVATE -Wall -Wextra)
+    endif()
+    if(NOT YASL_SANITIZER STREQUAL "none")
+        target_compile_options(yasl_tests PRIVATE ${YASL_SANITIZER_FLAGS} -fno-omit-frame-pointer)
+        target_link_options(yasl_tests PRIVATE ${YASL_SANITIZER_FLAGS})
     endif()
     add_test(NAME yasl_tests COMMAND yasl_tests)
     add_test(NAME yasl_include_policy
