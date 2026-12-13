@@ -37,15 +37,15 @@ YASL_TEST(tracking_detects_leak) {
 
 YASL_TEST(tracking_stats_totals) {
   Tracking t;
-  {
-    Vector<int> v(&t);
-    v.push_back(1);
-    v.push_back(2);
-    v.push_back(3);
-  }
+  void* first = t.allocate(32);
+  t.deallocate(first, 32);
+  void* second = t.allocate(64);
+  t.deallocate(second, 64);
+
   CHECK_EQ(t.stats().live(), size_t(0));
-  CHECK(t.stats().total_bytes >= size_t(0));
-  CHECK(t.stats().peak_bytes >= size_t(0));
+  CHECK_EQ(t.stats().bytes_in_use, size_t(0));
+  CHECK_EQ(t.stats().total_bytes, size_t(96));
+  CHECK_EQ(t.stats().peak_bytes, size_t(64));
 }
 
 YASL_TEST(tracking_with_upstream_counts_through) {

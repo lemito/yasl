@@ -9,9 +9,7 @@ yasl/str/str.h
 yasl/cont/seq/vector.h
 yasl/cont/seq/small_vector.h
 yasl/cont/assoc/hash_map.h
-yasl/cont/assoc/flat_map.h
 yasl/algo/algo.h
-yasl/algo/radix_sort.h
 yasl/time/time.h
 yasl/io/output.h
 yasl/io/file.h

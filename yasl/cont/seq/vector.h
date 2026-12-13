@@ -600,7 +600,9 @@ class Vector {
       throw;
     }
     try {
-      detail::relocate(data_, size_, b.ptr);
+      if (data_) {
+        detail::relocate(data_, size_, b.ptr);
+      }
     } catch (...) {
       yasl::destroy_n(b.ptr + size_, count);
       deallocate(b.ptr, b.cap);

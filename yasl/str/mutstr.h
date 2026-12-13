@@ -55,8 +55,11 @@ class MutStr {
   }
   MutStr(size_t n, char c, mem::Resource* res = mem::default_resource())
       : res_(res) {
-    if (n > inline_capacity) reserve(n);
-    if (n) yasl::mem_set(data(), c, n);
+    if (n > inline_capacity) {
+      assign(n, c);
+      return;
+    }
+    if (n) yasl::mem_set(storage_.small, c, n);
     set_size(n);
   }
 
